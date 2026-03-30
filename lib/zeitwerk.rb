@@ -15,6 +15,7 @@ module Zeitwerk
 
   require_relative "zeitwerk/core_ext/kernel"
   require_relative "zeitwerk/core_ext/module"
+  require_relative "zeitwerk/core_ext/ruby/box"
 
   # This is a dangerous method.
   #

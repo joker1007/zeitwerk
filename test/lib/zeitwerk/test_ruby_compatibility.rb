@@ -7,31 +7,68 @@ class TestRubyCompatibility < LoaderTest
   # We decorate Kernel#require in lib/zeitwerk/kernel.rb be able to trigger
   # callbacks, autovivify implicit namespaces, keep track of what has been
   # autoloaded, and more.
-  test "autoload calls Kernel#require" do
-    files = [["x.rb", "X = true"]]
-    with_files(files) do
-      loader.push_dir(".")
-      loader.setup
+  if ENV["RUBY_BOX"].nil?
+    test "autoload calls Kernel#require" do
+      files = [["x.rb", "X = true"]]
+      with_files(files) do
+        loader.push_dir(".")
+        loader.setup
 
-      $trc_require_has_been_called = false
-      $trc_autoload_path = File.expand_path("x.rb")
+        $trc_require_has_been_called = false
+        $trc_autoload_path = File.expand_path("x.rb")
 
-      begin
-        Kernel.module_eval do
-          alias_method :trc_original_require, :require
-          def require(path)
-            $trc_require_has_been_called = true if path == $trc_autoload_path
-            trc_original_require(path)
+        begin
+          Kernel.module_eval do
+            alias_method :trc_original_require, :require
+            def require(path)
+              $trc_require_has_been_called = true if path == $trc_autoload_path
+              trc_original_require(path)
+            end
+          end
+
+          assert X
+          assert $trc_require_has_been_called
+        ensure
+          Kernel.module_eval do
+            remove_method :require
+            define_method :require, instance_method(:trc_original_require)
+            remove_method :trc_original_require
           end
         end
+      end
+    end
+  end
 
-        assert X
-        assert $trc_require_has_been_called
-      ensure
-        Kernel.module_eval do
-          remove_method :require
-          define_method :require, instance_method(:trc_original_require)
-          remove_method :trc_original_require
+  # We decorate Ruby::Box#require in lib/zeitwerk/ruby/box.rb be able to trigger
+  # callbacks, autovivify implicit namespaces, keep track of what has been
+  # autoloaded, and more.
+  if ENV["RUBY_BOX"]
+    test "autoload calls Ruby::Box#require" do
+      files = [["x.rb", "X = true"]]
+      with_files(files) do
+        loader.push_dir(".")
+        loader.setup
+
+        $trc_require_has_been_called = false
+        $trc_autoload_path = File.expand_path("x.rb")
+
+        begin
+          Ruby::Box.module_eval do
+            alias_method :trc_original_require, :require
+            def require(path)
+              $trc_require_has_been_called = true if path == $trc_autoload_path
+              trc_original_require(path)
+            end
+          end
+
+          assert X
+          assert $trc_require_has_been_called
+        ensure
+          Ruby::Box.module_eval do
+            remove_method :require
+            define_method :require, instance_method(:trc_original_require)
+            remove_method :trc_original_require
+          end
         end
       end
     end
